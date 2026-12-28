@@ -151,12 +151,12 @@
 
 ## 下载与安装
 
-[v1.5.0][release] 已内置离线分析器、ONNX 模型与 ExifTool，安装后无需另装 Python 或 Node.js，完全离线运行；macOS 版已内置 **Sparkle 2** 自动更新引擎（EdDSA 签名校验，支持应用内一键更新并重启）。也可访问官网 [lumicull.waixiaote.com](https://lumicull.waixiaote.com) 了解完整介绍与获取安装包。
+[v1.5.1][release] 已内置离线分析器、ONNX 模型与 ExifTool，安装后无需另装 Python 或 Node.js，完全离线运行；macOS 版已内置 **Sparkle 2** 自动更新引擎（EdDSA 签名校验，支持应用内一键更新并重启）。也可访问官网 [lumicull.waixiaote.com](https://lumicull.waixiaote.com) 了解完整介绍与获取安装包。
 
 | 平台 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS · Apple Silicon | [LumiCull-1.5.0-macOS-arm64.dmg][mac] | 打开磁盘映像，将 **LumiCull** 拖入「应用程序」。暂不支持 Intel Mac。 |
-| Windows · x64 | [LumiCull-1.5.0-Windows-x64.exe][win] | 运行安装程序，完成后启动 **LumiCull**。 |
+| macOS · Apple Silicon | [LumiCull-1.5.1-macOS-arm64.dmg][mac] | 打开磁盘映像，将 **LumiCull** 拖入「应用程序」。暂不支持 Intel Mac。 |
+| Windows · x64 | [LumiCull-1.5.1-Windows-x64.exe][win] | 运行安装程序，完成后启动 **LumiCull**。 |
 
 > [!IMPORTANT]
 > 公测版未配置商业签名证书：
@@ -211,6 +211,6 @@ LumiCull 择光完全免费、纯本地开源。如果它帮你省下了通宵�
   <sub>微信赞赏（左） · 支付宝（右）</sub>
 </p>
 
-[mac]: https://github.com/YuChiHuaCheng/vision-cull-pro/releases/download/v1.5.0/LumiCull-1.5.0-macOS-arm64.dmg
-[win]: https://github.com/YuChiHuaCheng/vision-cull-pro/releases/download/v1.5.0/LumiCull-1.5.0-Windows-x64.exe
-[release]: https://github.com/YuChiHuaCheng/vision-cull-pro/releases/tag/v1.5.0
+[mac]: https://github.com/YuChiHuaCheng/LumiCull/releases/download/v1.5.1/LumiCull-1.5.1-macOS-arm64.dmg
+[win]: https://github.com/YuChiHuaCheng/LumiCull/releases/download/v1.5.1/LumiCull-1.5.1-Windows-x64.exe
+[release]: https://github.com/YuChiHuaCheng/LumiCull/releases/tag/v1.5.1

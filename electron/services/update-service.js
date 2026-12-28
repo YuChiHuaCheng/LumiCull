@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
-const DEFAULT_UPDATE_REPO = 'YuChiHuaCheng/vision-cull-pro';
+const DEFAULT_UPDATE_REPO = 'YuChiHuaCheng/LumiCull';
 const ALLOWED_DOWNLOAD_HOSTS = new Set([
     'github.com',
     'api.github.com',

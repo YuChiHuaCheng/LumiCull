@@ -1,6 +1,6 @@
 {
   "name": "vision-cull-pro",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Offline event photo culling with focus, eye state and exposure checks",
   "main": "electron/main.js",
   "scripts": {
@@ -54,7 +54,7 @@
       ],
       "artifactName": "LumiCull-${version}-macOS-${arch}.${ext}",
       "extendInfo": {
-        "SUFeedURL": "https://github.com/YuChiHuaCheng/vision-cull-pro/releases/latest/download/appcast.xml",
+        "SUFeedURL": "https://github.com/YuChiHuaCheng/LumiCull/releases/latest/download/appcast.xml",
         "SUPublicEDKey": "vHjeelU2bB0wSXELxSdqW6PKLCfhgYegYT1GqWZGfME=",
         "SUEnableAutomaticChecks": true,
         "SUScheduledCheckInterval": 86400

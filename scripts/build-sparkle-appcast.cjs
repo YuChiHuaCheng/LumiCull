@@ -14,7 +14,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const pkg = require(path.join(root, 'package.json'));
 const version = process.env.LUMICULL_RELEASE_VERSION || pkg.version;
-const repo = process.env.VISIONCULL_UPDATE_REPO || 'YuChiHuaCheng/vision-cull-pro';
+const repo = process.env.VISIONCULL_UPDATE_REPO || 'YuChiHuaCheng/LumiCull';
 
 const sparkleDir = path.resolve(process.env.SPARKLE_FRAMEWORK_DIR || path.join(root, '.local-tools', 'sparkle'));
 const signUpdateBin = path.join(sparkleDir, 'bin', 'sign_update');
