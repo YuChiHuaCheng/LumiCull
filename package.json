@@ -47,7 +47,7 @@
       "!node_modules/**/*"
     ],
     "mac": {
-      "icon": "build/icon.icns",
+      "icon": "assets/icon.icns",
       "category": "public.app-category.photography",
       "target": [
         "dmg"
@@ -70,8 +70,32 @@
         }
       ]
     },
+    "dmg": {
+      "title": "LumiCull 择光",
+      "icon": "assets/icon.icns",
+      "background": "assets/dmg-background.png",
+      "iconSize": 100,
+      "iconTextSize": 13,
+      "window": {
+        "width": 660,
+        "height": 400
+      },
+      "contents": [
+        {
+          "x": 188,
+          "y": 196,
+          "type": "file"
+        },
+        {
+          "x": 472,
+          "y": 196,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
+    },
     "win": {
-      "icon": "build/icon.ico",
+      "icon": "assets/icon.ico",
       "target": [
         "nsis"
       ],
