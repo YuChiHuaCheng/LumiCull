@@ -185,14 +185,12 @@ function PhotoHeader({
                         </span>
                     )}
 
-                    {fm != null && (
+                    {sharper && (
                         <span
-                            className={`hidden shrink-0 rounded-[3px] px-1 py-0.5 font-mono text-[10px] tabular-nums xl:inline ${
-                                sharper ? 'bg-success/15 text-success' : 'text-app-text-tertiary'
-                            }`}
-                            title="光学清晰度方差（FM）"
+                            className="hidden shrink-0 rounded-[3px] bg-success/15 px-1.5 py-0.5 text-[10px] font-medium text-success xl:inline"
+                            title="本组对比中合焦更锐利"
                         >
-                            FM {fm}
+                            更锐利
                         </span>
                     )}
 

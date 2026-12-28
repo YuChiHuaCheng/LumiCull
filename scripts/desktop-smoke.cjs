@@ -226,8 +226,7 @@ async function run(window) {
     assert.equal(await js('!!document.querySelector("[aria-label=\\"当前连拍组\\"]")'), false, 'no duplicate floating burst micro-strip above filmstrip');
     await shot('03-review');
     // v1.7: verify Smart Organize Drawer (Multi-camera, People, Scenes & Protected Quota) + Deliverables Drawer
-    await clickAria('更多操作');
-    await click('多机位与智能整理');
+    await click('智能整理');
     await until(async () => (await body()).includes('多机位时间线') && (await body()).includes('场景与配额'), 'smart organize drawer');
     await shot('12-smart-organize');
     await click('人物与主角');
@@ -238,8 +237,7 @@ async function run(window) {
     await shot('13-smart-scenes');
     await key('Escape');
     await wait(260);
-    await clickAria('更多操作');
-    await click('必交环节清单');
+    await click('必交');
     await until(async () => (await body()).includes('必交环节清单'), 'deliverables drawer');
     const hasWeddingPreset = await js(`[...document.querySelectorAll('button')].some(b => b.innerText.includes('婚礼跟拍模板'))`);
     if (hasWeddingPreset) {

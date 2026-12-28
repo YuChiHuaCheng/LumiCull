@@ -20,6 +20,8 @@ export default function PageToast({
     const animRef = useRef(null);
     const hoveredRef = useRef(false);
     const timerRef = useRef(null);
+    const onDismissRef = useRef(onDismiss);
+    onDismissRef.current = onDismiss;
 
     const toastKey = toast ? `${toast.id ?? ''}:${toast.text}` : '';
     const hasActions = Boolean(toast?.actions?.length);
@@ -39,18 +41,14 @@ export default function PageToast({
 
     useEffect(() => {
         clearTimeout(timerRef.current);
-        if (!toast || !onDismiss) return undefined;
+        if (!toast || !onDismissRef.current) return undefined;
         const duration = toast.duration
-            ?? (hasActions ? 4600 : toast.tone === 'danger' || toast.tone === 'warning' ? 3200 : 2200);
-        const schedule = () => {
-            clearTimeout(timerRef.current);
-            timerRef.current = setTimeout(() => {
-                if (!hoveredRef.current) onDismiss();
-            }, duration);
-        };
-        schedule();
+            ?? (hasActions ? 3200 : toast.tone === 'danger' || toast.tone === 'warning' ? 2200 : 1200);
+        timerRef.current = setTimeout(() => {
+            if (!hoveredRef.current) onDismissRef.current?.();
+        }, duration);
         return () => clearTimeout(timerRef.current);
-    }, [toastKey, hasActions, toast?.duration, toast?.tone, onDismiss]);
+    }, [toastKey, hasActions, toast?.duration, toast?.tone]);
 
     if (!toast?.text) return null;
 
@@ -72,9 +70,9 @@ export default function PageToast({
                 onMouseLeave={() => {
                     if (!hasActions) return;
                     hoveredRef.current = false;
-                    if (onDismiss) {
+                    if (onDismissRef.current) {
                         clearTimeout(timerRef.current);
-                        timerRef.current = setTimeout(onDismiss, 1800);
+                        timerRef.current = setTimeout(() => onDismissRef.current?.(), 800);
                     }
                 }}
                 className={`notice-pill flex max-w-[min(78%,560px)] items-center gap-2.5 ${toneClass} ${

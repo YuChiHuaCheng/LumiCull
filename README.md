@@ -5,6 +5,8 @@
 在本机完成对焦、眼态、曝光与主体四维质量评估及连拍智能堆叠，帮你把高风险连拍留给人工把关、把大合影检查范围说清楚，并在交片前核对每一批实际复制的原片与 XMP 侧车。照片全程不上传云端。
 
 <p>
+  <a href="https://lumicull.waixiaote.com"><strong>官方网站</strong></a>
+  ·
   <a href="#下载与安装"><strong>下载 Mac / Windows 安装包</strong></a>
   ·
   <a href="#核心能力一览">核心能力</a>
@@ -14,7 +16,9 @@
   <a href="#sponsor"><img alt="请作者喝杯咖啡" src="https://img.shields.io/badge/%E8%AF%B7%E4%BD%9C%E8%80%85%E5%96%9D%E6%9D%AF%E5%92%96%E5%95%A1-Sponsor-FFDD00?style=flat&logo=buymeacoffee&logoColor=FFDD00&labelColor=222222" align="absmiddle" /></a>
 </p>
 
-![精密光学暗房单张选片：中性灰画布、四维质量评分条、64 档光学直方图、合影检查范围与待看连拍卡](assets/screenshots/03-review.png)
+> 官方网站：[https://lumicull.waixiaote.com](https://lumicull.waixiaote.com)
+
+![精密光学暗房单张选片：中性灰画布、等比眼部检视、64 档光学直方图、固定顶部打标区与可折叠侧栏](assets/screenshots/03-review.png)
 
 ---
 
@@ -99,14 +103,14 @@
 
 ### 10. 精密光学暗房、大项目分库与多核离线引擎
 
-- **所见即所判的极简工作台**：统一为「网格 / 单张 / 对比」三种视图，单行 44px 顶栏 + 单条胶片带 + 侧栏一键收起（`⌘\`），兼顾大屏与 `1080 × 700` 笔记本窄窗及深浅色切换；macOS 默认纯色暗房渲染避免透明合成开销。
+- **所见即所判的极简工作台**：统一为「网格 / 单张 / 对比」三种视图，单行 44px 顶栏 + 单条胶片带 + 侧栏平滑推拉与选片台悬浮抽屉（`⌘\` / `[`，支持图钉固定与边缘拖拽调宽），兼顾大屏与 `1080 × 700` 笔记本窄窗及深浅色一键切换；macOS 默认纯色暗房渲染避免透明合成开销。
 - **大项目独立分库与磁盘缩略图缓存**：每个项目独立保存状态文件（旧版单文件自动无感迁移），搭配上限 500MB 的磁盘缩略图缓存，千张级 RAW 大项目重开与快速滚动依然流畅；支持在设置页一键清理缓存或导出脱敏诊断报告。
-- **多级子目录与夹层浏览**：递归扫描嵌套目录，项目库与侧栏支持按文件夹树逐层浏览，双击子目录直接带入选片台，导出自动保留子目录结构或平铺防重名。
+- **多级子目录与暗房项目灯箱**：递归扫描嵌套目录，项目库支持灯箱卡片与紧凑列表双视图，选片台侧栏支持按文件夹树逐层筛选，导出自动保留子目录结构或平铺防重名。
 - **摄影师光学语言 & 多核并行**：64 档实时 RGB/亮度直方图、完整相机曝光三要素 EXIF、自定义快捷键方案；Apple Silicon / 多核处理器自动启用并行分析池，照片列出即可边看边选，淘汰仅做标记绝不删除原片。
 
-| [网格灯箱批量选片](assets/screenshots/02-grid.png) | [项目库夹层子目录浏览](assets/screenshots/11-library-folders.png) |
+| [网格灯箱批量选片](assets/screenshots/02-grid.png) | [暗房项目库灯箱与视图切换](assets/screenshots/01-library.png) |
 | --- | --- |
-| ![网格模式查看连拍堆叠并多选批量判片](assets/screenshots/02-grid.png) | ![在项目库原地展开查看嵌套子目录与照片预览](assets/screenshots/11-library-folders.png) |
+| ![网格模式查看连拍堆叠并多选批量判片](assets/screenshots/02-grid.png) | ![极简暗房项目灯箱卡片、三色进度条与右键维护菜单](assets/screenshots/01-library.png) |
 
 | [1080×700 浅色校样纸与窄窗适配](assets/screenshots/07-compact.png) |
 | --- |
@@ -124,7 +128,7 @@
 | 灯箱大图 / 1:1 放大 / 轮切人脸 / AF 框叠加 | `空格` / `Z` / `F` / `O` |
 | 连选 / 逐张多选 | `Shift` + 单击 / `⌘` 或 `Ctrl` + 单击 |
 | 对比切换活动侧 / 换右侧候选 / 留左或留右 | `←` `→` / `↑` `↓` / `⇧←` `⇧→` |
-| 收起或展开侧栏 / 撤销 / 快捷键速查 | `⌘\` / `⌘Z` 或 `Ctrl+Z` / `?` |
+| 收起或展开侧栏 / 撤销 / 快捷键速查 | `⌘\` 或 `[` / `⌘Z` 或 `Ctrl+Z` / `?` |
 
 ---
 
@@ -147,7 +151,7 @@
 
 ## 下载与安装
 
-[v1.5.0][release] 已内置离线分析器、ONNX 模型与 ExifTool，安装后无需另装 Python 或 Node.js，完全离线运行；macOS 版已内置 **Sparkle 2** 自动更新引擎（EdDSA 签名校验，支持应用内一键更新并重启）。
+[v1.5.0][release] 已内置离线分析器、ONNX 模型与 ExifTool，安装后无需另装 Python 或 Node.js，完全离线运行；macOS 版已内置 **Sparkle 2** 自动更新引擎（EdDSA 签名校验，支持应用内一键更新并重启）。也可访问官网 [lumicull.waixiaote.com](https://lumicull.waixiaote.com) 了解完整介绍与获取安装包。
 
 | 平台 | 安装包 | 安装方法 |
 | --- | --- | --- |

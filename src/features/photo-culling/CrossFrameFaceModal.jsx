@@ -332,7 +332,10 @@ export default function CrossFrameFaceModal({
                                 const src = getPhotoSrc(item.fileName, res);
                                 const verdict = resolveVerdict(item.fileName, resultsByFile, overrides);
                                 const pickRole = normalizePickRole(photoMeta?.[item.fileName]);
-                                const cropStyle = computeFaceCropStyle(src, item.cropBox, paddingFactor);
+                                const cropStyle = computeFaceCropStyle(src, item.cropBox, paddingFactor, {
+                                    imageSize: res?.imageSize,
+                                    containerAspect: 1,
+                                });
                                 const statusMeta = STATUS_META[item.status] || STATUS_META.unmatched;
                                 const eyeMeta = item.face ? EYE_LABEL[item.face.eyeState] : null;
                                 const verdictMeta = VERDICT_LABEL[verdict] || VERDICT_LABEL[VERDICTS.UNKNOWN];
@@ -426,8 +429,8 @@ export default function CrossFrameFaceModal({
                                                         {item.status === 'manual' ? '人工区域' : '待确认'}
                                                     </span>
                                                 )}
-                                                <span className="tabular-nums text-app-text-tertiary">
-                                                    {Number.isFinite(item.face?.laplacian) ? `FM ${Math.round(item.face.laplacian)}` : ''}
+                                                <span className="text-app-text-tertiary">
+                                                    {item.face ? (item.face.soft ? '微糊' : '清晰') : ''}
                                                 </span>
                                             </div>
 

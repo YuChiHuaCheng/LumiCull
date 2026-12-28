@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -26,7 +27,6 @@ import {
     Layers,
     LockKeyhole,
     MoreHorizontal,
-    PanelLeftOpen,
     Play,
     RotateCcw,
     Search,
@@ -235,6 +235,7 @@ function PhotoView({
     enterMotion,
     onFaceRectsChange,
     selectedFaceKey,
+    hoveredFaceKey,
     nextPreloadSrc,
 }) {
     const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -277,17 +278,21 @@ function PhotoView({
         [faceSummary, imageSize]
     );
 
-    const problemEntries = useMemo(
-        () => overlayEntries.filter((entry) => entry.needsAttention),
-        [overlayEntries]
-    );
-
-    const visibleMarkers = showFaceBoxes ? overlayEntries : problemEntries;
+    // Default: zero permanent face boxes on the photo (eliminates CV/YOLO demo look).
+    // Full boxes appear only when user explicitly toggles O (showFaceBoxes).
+    const visibleMarkers = showFaceBoxes ? overlayEntries : [];
 
     const selectedFaceEntry = useMemo(
         () => (selectedFaceKey ? overlayEntries.find((entry) => entry.key === selectedFaceKey) || null : null),
         [overlayEntries, selectedFaceKey]
     );
+
+    const hoveredFaceEntry = useMemo(
+        () => (hoveredFaceKey ? overlayEntries.find((entry) => entry.key === hoveredFaceKey) || null : null),
+        [overlayEntries, hoveredFaceKey]
+    );
+
+    const activeBracketEntry = selectedFaceEntry || hoveredFaceEntry;
 
     const measureLayout = useCallback(() => {
         const element = image.current;
@@ -403,10 +408,10 @@ function PhotoView({
         );
     }, [name, showFaceBoxes, visibleMarkers.length > 0]);
 
-    // Smooth GPU transform-only sliding highlight box when cycling faces with F or clicking face cards (160ms).
+    // Smooth GPU transform-only sliding viewfinder bracket on face hover or F-key focus (160ms).
     useLayoutEffect(() => {
         const el = highlightRef.current;
-        const b = selectedFaceEntry?.box;
+        const b = activeBracketEntry?.box;
         if (!el || !b || !imgLayout || b.w <= 0 || b.h <= 0) {
             prevHighlightBoxRef.current = null;
             return;
@@ -424,7 +429,7 @@ function PhotoView({
             { duration: 160, easing: EASE_ENTER, willChange: 'transform' },
             highlightAnimRef
         );
-    }, [selectedFaceEntry, imgLayout]);
+    }, [activeBracketEntry, imgLayout]);
 
     const scale = zoom ? (zoom.scale ?? (zoom.faceKey ? 2.8 : nativeScale)) : 1;
     const isZoomed = Boolean(zoom);
@@ -579,8 +584,8 @@ function PhotoView({
                 }}
             />
 
-            {/* Face Markers (auto problem faces + full AF boxes on O) & Transform-only Highlight Box */}
-            {imgLayout && (visibleMarkers.length > 0 || selectedFaceEntry) && (
+            {/* Viewfinder AF Corner Brackets (only on hover/F-focus, or when user explicitly toggles O) */}
+            {imgLayout && (visibleMarkers.length > 0 || activeBracketEntry) && (
                 <div
                     className="pointer-events-none absolute z-10"
                     style={{
@@ -593,7 +598,7 @@ function PhotoView({
                         transition: isDragging ? 'none' : 'transform 160ms var(--ease-enter)',
                     }}
                 >
-                    {/* Markers layer (unzoomed auto problem markers OR all markers with O) */}
+                    {/* Explicit all-faces optical AF corner brackets (only when user presses O) */}
                     {!isZoomed && visibleMarkers.length > 0 && (
                         <div ref={markersRef} className="absolute inset-0">
                             {visibleMarkers.map((entry) => {
@@ -602,7 +607,7 @@ function PhotoView({
                                 const isUninspected = entry.kind === 'uninspected';
                                 const labelText = isUninspected
                                     ? `#${entry.fixedIndex} 待查`
-                                    : `#${entry.fixedIndex} ${entry.closed ? '闭眼' : entry.soft ? '失焦' : entry.uncertain ? '存疑' : '睁眼'}`;
+                                    : `#${entry.fixedIndex} ${entry.closed ? '闭眼' : entry.soft ? '微糊' : entry.uncertain ? '存疑' : '睁眼'}`;
 
                                 if (isUninspected) {
                                     return (
@@ -614,7 +619,7 @@ function PhotoView({
                                                 onFocusEntry?.(entry);
                                             }}
                                             title={`点击放大定位 #${entry.fixedIndex} 待查人脸`}
-                                            className="pointer-events-auto absolute rounded-[2px] border border-dashed border-warning/85 bg-warning/[0.04] transition-colors duration-hover ease-enter hover:bg-warning/12"
+                                            className="pointer-events-auto absolute rounded-[2px] border border-dashed border-warning/75 bg-warning/[0.03] transition-colors duration-hover ease-enter hover:bg-warning/10"
                                             style={{
                                                 left: `${b.x * 100}%`,
                                                 top: `${b.y * 100}%`,
@@ -622,26 +627,16 @@ function PhotoView({
                                                 height: `${b.h * 100}%`,
                                             }}
                                         >
-                                            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-warning ring-1 ring-black/75" />
-                                            {showFaceBoxes && (
-                                                <span className="absolute -top-4 left-0 whitespace-nowrap rounded-[2px] bg-[#1B150B]/92 px-1 font-mono text-[9px] text-warning">
-                                                    {labelText}
-                                                </span>
-                                            )}
+                                            <span className="absolute -top-4 left-0 whitespace-nowrap rounded-[2px] bg-black/75 px-1 font-mono text-[9px] text-warning">
+                                                {labelText}
+                                            </span>
                                         </button>
                                     );
                                 }
 
-                                const tone = entry.closed || entry.soft
-                                    ? 'border-danger/90 text-danger'
-                                    : entry.uncertain
-                                        ? 'border-warning/90 text-warning'
-                                        : 'border-success/85 text-success';
-                                const dotTone = entry.closed || entry.soft
-                                    ? 'bg-danger'
-                                    : entry.uncertain
-                                        ? 'bg-warning'
-                                        : 'bg-success';
+                                const tone = entry.closed || entry.soft || entry.uncertain
+                                    ? 'border-accent/90'
+                                    : 'border-white/80';
 
                                 return (
                                     <button
@@ -651,8 +646,8 @@ function PhotoView({
                                             event.stopPropagation();
                                             onFocusEntry?.(entry);
                                         }}
-                                        title={`点击聚焦第 ${entry.fixedIndex} 人 · FM ${Math.round(entry.face.laplacian || 0)}`}
-                                        className="pointer-events-auto absolute transition-opacity duration-hover ease-enter hover:opacity-100"
+                                        title={`点击聚焦 #${entry.fixedIndex} · ${entry.closed ? '闭眼' : entry.soft ? '微糊' : entry.uncertain ? '眼态存疑' : '清晰'}`}
+                                        className="pointer-events-auto absolute drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)] transition-opacity duration-hover ease-enter hover:opacity-100"
                                         style={{
                                             left: `${b.x * 100}%`,
                                             top: `${b.y * 100}%`,
@@ -664,29 +659,28 @@ function PhotoView({
                                         <span className={`absolute right-0 top-0 h-2.5 w-2.5 border-r-[1.5px] border-t-[1.5px] ${tone}`} />
                                         <span className={`absolute bottom-0 left-0 h-2.5 w-2.5 border-b-[1.5px] border-l-[1.5px] ${tone}`} />
                                         <span className={`absolute bottom-0 right-0 h-2.5 w-2.5 border-b-[1.5px] border-r-[1.5px] ${tone}`} />
-                                        {entry.needsAttention && (
-                                            <span className={`absolute -right-1 -top-1 h-2 w-2 rounded-full ring-1 ring-black/75 ${dotTone}`} />
-                                        )}
-                                        {showFaceBoxes && (
-                                            <span className="absolute -top-4 left-0 whitespace-nowrap rounded-[2px] bg-black/80 px-1 font-mono text-[9px] text-white/90">
-                                                {labelText}
-                                            </span>
-                                        )}
+                                        <span className="absolute -top-4 left-0 whitespace-nowrap rounded-[2px] bg-black/75 px-1 font-mono text-[9px] text-white/90">
+                                            {labelText}
+                                        </span>
                                     </button>
                                 );
                             })}
                         </div>
                     )}
 
-                    {/* Independent smooth highlight frame sliding purely via transform (160ms EASE_ENTER) */}
-                    {selectedFaceEntry?.box && (
+                    {/* Subtle optical viewfinder corner brackets on hover or F-key focus (no heavy solid box) */}
+                    {activeBracketEntry?.box && (
                         <div
                             ref={highlightRef}
                             aria-hidden="true"
-                            className="pointer-events-none absolute left-0 top-0 h-full w-full text-accent"
+                            className={`pointer-events-none absolute left-0 top-0 h-full w-full drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] ${
+                                activeBracketEntry.closed || activeBracketEntry.soft || activeBracketEntry.uncertain
+                                    ? 'text-accent'
+                                    : 'text-[#F2F2F2]'
+                            }`}
                             style={{
                                 transformOrigin: '0 0',
-                                transform: `translate3d(${selectedFaceEntry.box.x * imgLayout.width}px, ${selectedFaceEntry.box.y * imgLayout.height}px, 0) scale(${selectedFaceEntry.box.w}, ${selectedFaceEntry.box.h})`,
+                                transform: `translate3d(${activeBracketEntry.box.x * imgLayout.width}px, ${activeBracketEntry.box.y * imgLayout.height}px, 0) scale(${activeBracketEntry.box.w}, ${activeBracketEntry.box.h})`,
                             }}
                         >
                             <svg
@@ -694,14 +688,12 @@ function PhotoView({
                                 viewBox="0 0 100 100"
                                 preserveAspectRatio="none"
                             >
-                                <rect
-                                    x="0"
-                                    y="0"
-                                    width="100"
-                                    height="100"
+                                <path
+                                    d="M 0 18 L 0 0 L 18 0 M 82 0 L 100 0 L 100 18 M 100 82 L 100 100 L 82 100 M 18 100 L 0 100 L 0 82"
                                     fill="none"
                                     stroke="currentColor"
-                                    strokeWidth="2"
+                                    strokeWidth="1.75"
+                                    strokeLinecap="square"
                                     vectorEffect="non-scaling-stroke"
                                 />
                             </svg>
@@ -729,6 +721,8 @@ function PhotoView({
 }
 
 export default function PhotoCullingPage({
+    topBarHost = null,
+    onNavigateHome,
     projects,
     currentProject,
     currentProjectId,
@@ -791,6 +785,7 @@ export default function PhotoCullingPage({
     sidebarCollapsed = false,
     onToggleSidebar,
     isMacElectron = false,
+    showDebugMetrics = false,
 }) {
     // Export popover & modal state (5.3 + v1.6 primary/backup split export)
     const [exportScope, setExportScope] = useState('all'); // 'all' | 'filtered' | 'selected'
@@ -826,6 +821,7 @@ export default function PhotoCullingPage({
     const [gridDensity, setGridDensity] = useState(() => localStorage.getItem('visioncull-grid-density') || 'standard');
     useEffect(() => { try { localStorage.setItem('visioncull-grid-density', gridDensity); } catch {} }, [gridDensity]);
     const [showFaceBoxes, setShowFaceBoxes] = useState(false);
+    const [hoveredFaceKey, setHoveredFaceKey] = useState(null);
     const [deepMatte, setDeepMatte] = useState(false);
     const [facesOnly, setFacesOnly] = useState(false);
     const [query, setQuery] = useState('');
@@ -1179,13 +1175,15 @@ export default function PhotoCullingPage({
         onInspectRemainingFaces,
         onCancelDeepInspect,
     }), [isDeepInspecting, isScanning, deepInspectingFiles, deepInspectCompletedFiles, onInspectRemainingFaces, onCancelDeepInspect]);
-    const orderedFaceEntries = useMemo(
-        () => buildOrderedFaceEntries(activeFaceSummary, selectedResult?.imageSize, faceTab).entries,
-        [activeFaceSummary, selectedResult?.imageSize, faceTab]
+    const activeFaceRanking = useMemo(
+        () => buildOrderedFaceEntries(activeFaceSummary, selectedResult?.imageSize, 'all'),
+        [activeFaceSummary, selectedResult?.imageSize]
     );
+    const orderedFaceEntries = activeFaceRanking.allEntries;
 
     useEffect(() => {
         setFaceTab(activeFaceSummary.attentionCount > 0 ? 'attention' : 'all');
+        setHoveredFaceKey(null);
     }, [activePhoto, activeFaceSummary.attentionCount > 0]);
 
     const zoom = view?.photo === activePhoto ? view : null;
@@ -3047,22 +3045,16 @@ export default function PhotoCullingPage({
     }, [customExportDir, config.defaultExportStrategy, config.defaultExportDir]);
 
     if (!currentProject) {
+        const emptyTopBar = (
+            <div className="app-drag flex h-[44px] w-full shrink-0 items-center gap-2 px-3">
+                <div className="hidden h-4 w-px bg-[color:var(--hairline)] sm:block" />
+                <span className="text-xs font-medium text-app-text-secondary">选片台</span>
+            </div>
+        );
+
         return (
             <div className="relative flex h-full flex-col bg-page">
-                <div className={`app-drag flex h-[44px] shrink-0 items-center border-b border-app-border bg-card pr-3 ${sidebarCollapsed && isMacElectron ? 'pl-[76px]' : 'pl-3'}`}>
-                    {sidebarCollapsed && onToggleSidebar && (
-                        <button
-                            type="button"
-                            aria-label="展开侧边栏"
-                            title="展开侧边栏 (⌘\)"
-                            onClick={onToggleSidebar}
-                            className="app-no-drag icon-button mr-2"
-                        >
-                            <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.7} />
-                        </button>
-                    )}
-                    <span className="text-xs font-medium text-app-text-secondary">选片工作台</span>
-                </div>
+                {topBarHost ? createPortal(emptyTopBar, topBarHost) : emptyTopBar}
                 <div className="flex flex-1 items-center justify-center p-8">
                     <div className="relative flex max-w-md flex-col items-center rounded-[6px] border border-app-border bg-card px-10 py-11 text-center">
                         <span className="absolute left-3 top-3 h-3 w-3 border-l border-t border-accent/55" />
@@ -3125,42 +3117,36 @@ export default function PhotoCullingPage({
 
     const pendingReviewCount = burstEval.counts.reviewQueue;
 
-    // Right-panel verdict risk summary line (5.2)
+    // Right-panel verdict risk summary line — only alerts for primary subjects (never blurred background passersby)
     const faceRiskSummaryText = useMemo(() => {
         if (!activeFaceSummary.hasRisk) return '';
         if (activeFaceSummary.unknownCoverage) {
             return `${activeFaceSummary.faces.length} 张脸检查范围未知`;
         }
+        const primaryEntries = activeFaceRanking.primaryEntries || [];
+        const primaryUncertain = primaryEntries.filter((e) => e.kind === 'inspected' && e.uncertain).length;
+        const primaryClosed = primaryEntries.filter((e) => e.kind === 'inspected' && e.closed).length;
+        const primarySoft = primaryEntries.filter((e) => e.kind === 'inspected' && e.soft && !e.closed).length;
         const parts = [];
-        if (activeFaceSummary.uninspectedCount > 0) parts.push(`${activeFaceSummary.uninspectedCount} 张脸待查`);
-        if (activeFaceSummary.uncertainEyeCount > 0) parts.push(`${activeFaceSummary.uncertainEyeCount} 张眼态存疑`);
+        if (primaryClosed > 0) parts.push(`主体 ${primaryClosed} 人疑似闭眼`);
+        else if (primaryUncertain > 0) parts.push(`主体 ${primaryUncertain} 人眼态存疑`);
+        else if (primarySoft > 0) parts.push(`主体 ${primarySoft} 人对焦偏软`);
+        if (activeFaceSummary.uninspectedCount > 0) parts.push(`${activeFaceSummary.uninspectedCount} 张脸待细查`);
         return parts.join('，');
-    }, [activeFaceSummary]);
+    }, [activeFaceSummary, activeFaceRanking]);
 
     const analyzerReady = runtimeStatus?.analyzer?.available === true;
     const hasEngineIssue = Boolean(runtimeStatus && (!analyzerReady || !exiftoolReady));
     const engineIssueLabel = !analyzerReady ? '引擎不可用' : 'RAW 降级';
 
-    return (
-        <div className="culling-shell">
-            {/* Single-row 44px precision topbar (acts as window drag bar; zero duplicate header row) */}
+    const topBarNode = (
             <div
                 ref={popoverContainerRef}
-                className={`culling-topbar app-drag relative z-30 ${sidebarCollapsed && isMacElectron ? 'culling-topbar-mac-inset' : ''}`}
+                className="culling-topbar app-drag relative z-30 w-full"
             >
-                {/* Left zone: sidebar toggle (when collapsed), project title switcher, 3-view segmented control, stack toggle */}
+                {/* Left zone: project switcher + 3-view segmented control */}
                 <div className="app-no-drag flex shrink-0 items-center gap-1.5">
-                    {sidebarCollapsed && onToggleSidebar && (
-                        <button
-                            type="button"
-                            aria-label="展开侧边栏"
-                            title="展开侧边栏 (⌘\)"
-                            onClick={onToggleSidebar}
-                            className="icon-button"
-                        >
-                            <PanelLeftOpen className="h-3.5 w-3.5" strokeWidth={1.7} />
-                        </button>
-                    )}
+                    <div className="hidden h-4 w-px bg-[color:var(--hairline)] sm:block" />
 
                     {/* Project switcher (single canonical occurrence of project name) */}
                     <div className="project-switch relative flex w-[132px] shrink-0 items-center gap-1.5 rounded-[5px] border border-app-border bg-input px-2 py-1 transition-colors hover:border-app-border-strong">
@@ -3178,6 +3164,18 @@ export default function PhotoCullingPage({
                             ))}
                         </select>
                     </div>
+
+                    {sidebarCollapsed && currentFolderPath !== null && (
+                        <button
+                            type="button"
+                            onClick={() => navigateToFolder(null)}
+                            title={`当前目录：${currentFolderPath || '根目录'}（点击回到全部照片）`}
+                            className="toolbar-chip toolbar-chip-bordered max-w-[120px] gap-1 px-2 text-[11px] text-app-text-secondary hover:text-app-text"
+                        >
+                            <span className="truncate">{currentFolderNode?.name || '子目录'}</span>
+                            <X className="h-3 w-3 shrink-0 opacity-70" />
+                        </button>
+                    )}
 
                     <div className="hidden h-4 w-px bg-app-border sm:block" />
 
@@ -3569,58 +3567,68 @@ export default function PhotoCullingPage({
                         </button>
                     )}
 
-                    {/* Deliverables checklist quick pill (only appears in topbar once user has created items) */}
-                    {deliverablesEval.counts.total > 0 && (
-                        <button
-                            type="button"
-                            onClick={() => setDeliverablesOpen(true)}
-                            title={`必交环节清单：已就绪 ${deliverablesEval.counts.ready}/${deliverablesEval.counts.total}，缺项 ${deliverablesEval.counts.gaps}`}
-                            className={`toolbar-chip toolbar-chip-bordered ${
-                                deliverablesEval.counts.gaps > 0
-                                    ? 'border-warning/45 bg-warning/[0.08] text-warning hover:border-warning'
-                                    : 'text-app-text-secondary hover:text-app-text'
-                            }`}
-                        >
-                            <ClipboardCheck className="h-3 w-3 shrink-0" />
-                            <span>必交</span>
+                    {/* First-class Smart Organize drawer entry */}
+                    {(() => {
+                        const hasOrganizeActive = cameraFilter !== 'all' || personFilter !== 'all' || sceneFilter !== 'all' || cameraRoster.activeOffsetCount > 0;
+                        const activeLabel = cameraFilter !== 'all'
+                            ? cameraFilter.slice(0, 10)
+                            : personFilter === 'protagonists'
+                                ? '仅主角'
+                                : personFilter !== 'all'
+                                    ? (personIndex.byId.get(personFilter)?.name || '人物')
+                                    : sceneFilter !== 'all'
+                                        ? (sceneIndex.byId.get(sceneFilter)?.title || '场景').slice(0, 10)
+                                        : cameraRoster.activeOffsetCount > 0
+                                            ? `已校准 ${cameraRoster.activeOffsetCount}`
+                                            : '智能整理';
+                        return (
+                            <button
+                                type="button"
+                                onClick={() => setOrganizeDrawerTab(
+                                    personFilter !== 'all' ? 'people' : (sceneFilter !== 'all' ? 'scenes' : 'cameras')
+                                )}
+                                title="多机位时间线、人物与主角、场景分段与配额"
+                                className={`toolbar-chip toolbar-chip-bordered ${
+                                    hasOrganizeActive
+                                        ? 'border-accent/45 bg-accent/[0.08] text-accent hover:border-accent'
+                                        : 'text-app-text-secondary hover:text-app-text'
+                                }`}
+                            >
+                                <Layers className="h-3 w-3 shrink-0" />
+                                <span>{activeLabel}</span>
+                            </button>
+                        );
+                    })()}
+
+                    {/* First-class Deliverables checklist drawer entry */}
+                    <button
+                        type="button"
+                        onClick={() => setDeliverablesOpen(true)}
+                        title={deliverablesEval.counts.total > 0
+                            ? `必交环节清单：已就绪 ${deliverablesEval.counts.ready}/${deliverablesEval.counts.total}，缺项 ${deliverablesEval.counts.gaps}`
+                            : '打开必交环节清单'}
+                        className={`toolbar-chip toolbar-chip-bordered ${
+                            deliverablesEval.counts.gaps > 0
+                                ? 'border-warning/45 bg-warning/[0.08] text-warning hover:border-warning'
+                                : 'text-app-text-secondary hover:text-app-text'
+                        }`}
+                    >
+                        <ClipboardCheck className="h-3 w-3 shrink-0" />
+                        <span>必交</span>
+                        {deliverablesEval.counts.total > 0 && (
                             <span className="font-mono tabular-nums">
                                 {deliverablesEval.counts.ready}/{deliverablesEval.counts.total}
                             </span>
-                        </button>
-                    )}
+                        )}
+                    </button>
 
-                    {/* Conditional Multi-camera / Smart Organize quick pill when active filter or clock offset exists */}
-                    {(cameraFilter !== 'all' || personFilter !== 'all' || sceneFilter !== 'all' || cameraRoster.activeOffsetCount > 0) && (
-                        <button
-                            type="button"
-                            onClick={() => setOrganizeDrawerTab(
-                                personFilter !== 'all' ? 'people' : (sceneFilter !== 'all' ? 'scenes' : 'cameras')
-                            )}
-                            title="打开多机位时间线、人物聚类与场景配额整理"
-                            className="toolbar-chip toolbar-chip-bordered border-accent/45 bg-accent/[0.08] text-accent hover:border-accent"
-                        >
-                            <Layers className="h-3 w-3 shrink-0" />
-                            <span>
-                                {cameraFilter !== 'all'
-                                    ? cameraFilter.slice(0, 12)
-                                    : personFilter === 'protagonists'
-                                        ? '仅主角'
-                                        : personFilter !== 'all'
-                                            ? (personIndex.byId.get(personFilter)?.name || '人物')
-                                            : sceneFilter !== 'all'
-                                                ? (sceneIndex.byId.get(sceneFilter)?.title || '场景').slice(0, 10)
-                                                : `时钟已校准 ${cameraRoster.activeOffsetCount}`}
-                            </span>
-                        </button>
-                    )}
-
-                    {/* Overflow menu (⋯): batch keep-best, rescan, grid density, session view toggles, shortcuts */}
+                    {/* Overflow menu (⋯): strictly view display toggles & maintenance actions */}
                     <div className="relative">
                         <button
                             type="button"
                             aria-label="更多操作"
                             aria-expanded={openPopover === 'more'}
-                            title="更多操作（多机位智能整理 / 必交清单 / 全项目留最佳 / 重新质检 / 视图选项）"
+                            title="视图与维护选项"
                             onClick={() => setOpenPopover((prev) => (prev === 'more' ? null : 'more'))}
                             className={`icon-button ${openPopover === 'more' ? 'border-app-border-strong bg-card-soft text-app-text' : ''}`}
                         >
@@ -3628,45 +3636,83 @@ export default function PhotoCullingPage({
                         </button>
 
                         {openPopover === 'more' && (
-                            <div className="popover-panel absolute right-0 top-9 z-40 w-[256px] space-y-2 p-2">
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setOpenPopover(null);
-                                        setOrganizeDrawerTab('cameras');
-                                    }}
-                                    className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <Layers className="h-3.5 w-3.5 text-accent" />
-                                        <span>多机位与智能整理…</span>
-                                    </span>
-                                    <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
-                                        {cameraRoster.knownCameraCount > 1
-                                            ? `${cameraRoster.knownCameraCount} 机位`
-                                            : `${sceneIndex.segments.length} 场景`}
-                                    </span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setOpenPopover(null);
-                                        setDeliverablesOpen(true);
-                                    }}
-                                    className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        <ClipboardCheck className="h-3.5 w-3.5 text-app-text-secondary" />
-                                        <span>必交环节清单…</span>
-                                    </span>
-                                    <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
-                                        {deliverablesEval.counts.total > 0
-                                            ? `${deliverablesEval.counts.ready}/${deliverablesEval.counts.total}`
-                                            : '新建'}
-                                    </span>
-                                </button>
+                            <div className="popover-panel absolute right-0 top-9 z-40 w-[238px] space-y-2 p-2">
+                                {summary.groupCount > 0 && (
+                                    <button
+                                        type="button"
+                                        disabled={isScanning || isDeepInspecting}
+                                        onClick={() => {
+                                            setOpenPopover(null);
+                                            openKeepBestPreview();
+                                        }}
+                                        className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft disabled:opacity-40"
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            <Crown className="h-3.5 w-3.5 text-app-text-secondary" />
+                                            <span>全项目留最佳…</span>
+                                        </span>
+                                        <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
+                                            {summary.groupCount} 组
+                                        </span>
+                                    </button>
+                                )}
+
+                                <div className="space-y-1.5 rounded-[5px] bg-input/70 px-2.5 py-2">
+                                    <button
+                                        type="button"
+                                        disabled={!projectLoaded || !photos.length}
+                                        onClick={() => {
+                                            setOpenPopover(null);
+                                            if (isScanning) onCancelScan?.();
+                                            else handleStart();
+                                        }}
+                                        className="flex w-full items-center justify-between gap-2 rounded-[4px] py-0.5 text-left text-xs font-medium text-app-text transition-colors hover:text-accent disabled:opacity-40"
+                                    >
+                                        <span className="flex items-center gap-2">
+                                            {isScanning ? <Square className="h-3 w-3 text-danger" /> : <Play className="h-3 w-3 text-app-text-secondary" />}
+                                            <span>{isScanning ? '停止质检' : (scanResults.length ? '重新质检' : '开始质检')}</span>
+                                        </span>
+                                        <span className="text-[10px] text-app-text-tertiary">
+                                            {config.scoreRange.max >= 220 ? '严格' : config.scoreRange.max <= 170 ? '宽松' : '标准'}
+                                        </span>
+                                    </button>
+
+                                    <div className="flex items-center justify-between pt-0.5">
+                                        <span className="text-[10.5px] text-app-text-tertiary">质检尺度</span>
+                                        <div className="flex items-center rounded-[4px] border border-[color:var(--hairline)] bg-card p-0.5">
+                                            {[
+                                                { key: 'loose', label: '宽松', min: 58, max: 160 },
+                                                { key: 'balanced', label: '标准', min: 70, max: 200 },
+                                                { key: 'strict', label: '严格', min: 78, max: 230 },
+                                            ].map((preset) => {
+                                                const active = preset.key === 'strict'
+                                                    ? config.scoreRange.max >= 220
+                                                    : preset.key === 'loose'
+                                                        ? config.scoreRange.max <= 170
+                                                        : (config.scoreRange.max > 170 && config.scoreRange.max < 220);
+                                                return (
+                                                    <button
+                                                        key={preset.key}
+                                                        type="button"
+                                                        aria-pressed={active}
+                                                        onClick={() => onConfigChange({
+                                                            ...config,
+                                                            scoreRange: { min: preset.min, max: preset.max },
+                                                        })}
+                                                        className={`h-5 rounded-[3px] px-2 text-[10px] font-medium transition-colors ${
+                                                            active ? 'bg-card-soft text-app-text' : 'text-app-text-tertiary hover:text-app-text'
+                                                        }`}
+                                                    >
+                                                        {preset.label}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                </div>
+
                                 {pairIndex.pairedCount > 0 && (
-                                    <div className="space-y-1.5 rounded-[4px] border border-app-border bg-input/70 px-2.5 py-2">
+                                    <div className="space-y-1.5 rounded-[5px] bg-input/70 px-2.5 py-2">
                                         <label className="flex cursor-pointer items-center justify-between text-[11px] text-app-text">
                                             <span>RAW+JPG 合卡 ({pairIndex.pairedCount} 对)</span>
                                             <button
@@ -3704,72 +3750,11 @@ export default function PhotoCullingPage({
                                         )}
                                     </div>
                                 )}
-                                {summary.groupCount > 0 && (
-                                    <button
-                                        type="button"
-                                        disabled={isScanning || isDeepInspecting}
-                                        onClick={() => {
-                                            setOpenPopover(null);
-                                            openKeepBestPreview();
-                                        }}
-                                        className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft disabled:opacity-40"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <Sparkles className="h-3.5 w-3.5 text-app-text-secondary" />
-                                            <span>全项目留最佳…</span>
-                                        </span>
-                                        <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
-                                            {summary.groupCount} 组
-                                        </span>
-                                    </button>
-                                )}
 
-                                <button
-                                    type="button"
-                                    disabled={!projectLoaded || !photos.length}
-                                    onClick={() => {
-                                        setOpenPopover(null);
-                                        if (isScanning) onCancelScan?.();
-                                        else handleStart();
-                                    }}
-                                    className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft disabled:opacity-40"
-                                >
-                                    <span className="flex items-center gap-2">
-                                        {isScanning ? <Square className="h-3 w-3 text-danger" /> : <Play className="h-3 w-3 text-app-text-secondary" />}
-                                        <span>{isScanning ? '停止质检' : (scanResults.length ? '重新质检' : '开始质检')}</span>
-                                    </span>
-                                    <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
-                                        阈值 {config.scoreRange.max}
-                                    </span>
-                                </button>
-
-                                {/* Sharpness threshold for next scan */}
-                                <div className="rounded-[4px] bg-input px-2.5 py-2">
-                                    <div className="flex items-center justify-between text-[11px]">
-                                        <span className="text-app-text-secondary">下次质检清晰度阈值</span>
-                                        <span className="font-mono tabular-nums text-app-text">{config.scoreRange.max}</span>
-                                    </div>
-                                    <input
-                                        type="range"
-                                        aria-label="清晰度阈值"
-                                        min="60"
-                                        max="500"
-                                        step="10"
-                                        className="mt-1.5 w-full accent-[#EDEBE6]"
-                                        value={config.scoreRange.max}
-                                        onChange={(event) =>
-                                            onConfigChange({
-                                                ...config,
-                                                scoreRange: { ...config.scoreRange, max: Number(event.target.value) || 200 },
-                                            })
-                                        }
-                                    />
-                                </div>
-
-                                <div className="border-t border-app-border pt-2">
+                                <div className="border-t border-[color:var(--hairline)] pt-2">
                                     <div className="mb-1.5 flex items-center justify-between px-2.5">
                                         <span className="text-[11px] text-app-text-secondary">网格密度</span>
-                                        <div className="flex items-center rounded-[4px] border border-app-border bg-input p-0.5">
+                                        <div className="flex items-center rounded-[4px] border border-[color:var(--hairline)] bg-input p-0.5">
                                             {[['compact', '小'], ['standard', '中'], ['large', '大']].map(([key, label]) => (
                                                 <button
                                                     key={key}
@@ -3798,7 +3783,7 @@ export default function PhotoCullingPage({
                                         </button>
                                     </label>
                                     <label className="flex cursor-pointer items-center justify-between rounded-[4px] px-2.5 py-1.5 text-xs text-app-text-secondary hover:bg-card-soft">
-                                        <span>AF 人脸对焦框 ({keyLabel('faceBoxes')})</span>
+                                        <span>AF 人脸对焦角标 ({keyLabel('faceBoxes')})</span>
                                         <button
                                             type="button"
                                             aria-pressed={showFaceBoxes}
@@ -3820,34 +3805,17 @@ export default function PhotoCullingPage({
                                         </button>
                                     </label>
                                 </div>
-
-                                <div className="border-t border-app-border pt-1.5">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setOpenPopover(null);
-                                            openShortcutsDrawer();
-                                        }}
-                                        className="flex w-full items-center justify-between gap-2 rounded-[4px] px-2.5 py-1.5 text-left text-xs text-app-text transition-colors hover:bg-card-soft"
-                                    >
-                                        <span className="flex items-center gap-2">
-                                            <Keyboard className="h-3.5 w-3.5 text-app-text-secondary" />
-                                            <span>快捷键速查</span>
-                                        </span>
-                                        <kbd className="kbd-cap">{keyLabel('shortcuts')}</kbd>
-                                    </button>
-                                </div>
                             </div>
                         )}
                     </div>
 
-                    {/* 5.3 Scoped Export & XMP Popover (sole primary CTA) */}
+                    {/* 5.3 Scoped Export & XMP Popover (calm darkroom secondary styling so it never glares while culling) */}
                     <div className="relative">
                         <button
                             type="button"
                             aria-expanded={openPopover === 'export'}
                             onClick={() => (openPopover === 'export' ? setOpenPopover(null) : openExportPopover())}
-                            className={`btn-primary h-7 px-3 text-[11px] ${openPopover === 'export' ? 'ring-1 ring-app-text/40' : ''}`}
+                            className={`btn-secondary h-7 px-3 text-[11px] ${openPopover === 'export' ? 'border-[color:var(--hairline-hover)] bg-card-soft' : ''}`}
                         >
                             <Download className="h-3 w-3" />
                             导出
@@ -4129,6 +4097,11 @@ export default function PhotoCullingPage({
                     </div>
                 </div>
             </div>
+    );
+
+    return (
+        <div className="culling-shell">
+            {topBarHost ? createPortal(topBarNode, topBarHost) : topBarNode}
 
             {/* Temporary Return-to-Compare Banner (when inspecting face from CompareView) */}
             {compareReturnContext && !comparison && (
@@ -4148,154 +4121,6 @@ export default function PhotoCullingPage({
                             当前正在检视 <span className="font-mono text-app-text">{compareReturnContext.fromFileName}</span> 的人脸细节 · 按 <kbd className="kbd-cap">Esc</kbd> 返回并保留缩放与草稿
                         </span>
                     </div>
-                </div>
-            )}
-
-            {/* Nested Subfolder Browser Strip (breadcrumbs + clickable folder cards) */}
-            {effectiveFolderIndex.hasSubfolders && !comparison && (
-                <div className="shrink-0 border-b border-app-border bg-card/80 px-3 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div className="flex min-w-0 flex-wrap items-center gap-1">
-                            {currentFolderPath !== null && (
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const parent = getParentFolder(currentFolderPath);
-                                        navigateToFolder(currentFolderPath.includes('/') ? parent : null);
-                                    }}
-                                    className="toolbar-chip toolbar-chip-bordered mr-1 h-6 px-2 text-[11px] text-app-text"
-                                >
-                                    <ArrowLeft className="h-3 w-3" />
-                                    返回上级
-                                </button>
-                            )}
-
-                            <button
-                                type="button"
-                                onClick={() => navigateToFolder(null)}
-                                className={`inline-flex h-6 items-center gap-1 rounded-[5px] px-2 text-[11.5px] transition-colors ${
-                                    currentFolderPath === null
-                                        ? 'bg-card-soft font-semibold text-app-text'
-                                        : 'text-app-text-secondary hover:bg-card-soft/70 hover:text-app-text'
-                                }`}
-                            >
-                                <FolderOpen className="h-3.5 w-3.5 text-accent" strokeWidth={1.7} />
-                                <span>全部照片</span>
-                                <span className="font-mono text-[10px] text-app-text-tertiary">
-                                    {effectiveFolderIndex.root.totalCount}
-                                </span>
-                            </button>
-
-                            {folderBreadcrumbs.map((crumb, idx) => {
-                                const isLast = idx === folderBreadcrumbs.length - 1;
-                                return (
-                                    <React.Fragment key={crumb.path}>
-                                        <ChevronRight className="h-3 w-3 shrink-0 text-app-text-tertiary" />
-                                        <button
-                                            type="button"
-                                            onClick={() => navigateToFolder(crumb.path)}
-                                            className={`inline-flex h-6 max-w-[180px] items-center gap-1 truncate rounded-[5px] px-2 text-[11.5px] transition-colors ${
-                                                isLast
-                                                    ? 'bg-card-soft font-semibold text-app-text'
-                                                    : 'text-app-text-secondary hover:bg-card-soft/70 hover:text-app-text'
-                                            }`}
-                                            title={crumb.path}
-                                        >
-                                            <span className="truncate">{crumb.name}</span>
-                                        </button>
-                                    </React.Fragment>
-                                );
-                            })}
-                        </div>
-
-                        {currentFolderPath !== null && childFolders.length > 0 && (
-                            <div className="flex shrink-0 items-center rounded-[5px] border border-app-border bg-input p-0.5 text-[10.5px]">
-                                <button
-                                    type="button"
-                                    aria-pressed={includeSubfolderPhotos}
-                                    onClick={() => setIncludeSubfolderPhotos(true)}
-                                    className={`h-5 rounded-[4px] px-2 font-medium transition-colors ${
-                                        includeSubfolderPhotos ? 'bg-card-soft text-app-text' : 'text-app-text-tertiary hover:text-app-text'
-                                    }`}
-                                >
-                                    含子文件夹 ({currentFolderNode.totalCount})
-                                </button>
-                                <button
-                                    type="button"
-                                    aria-pressed={!includeSubfolderPhotos}
-                                    onClick={() => setIncludeSubfolderPhotos(false)}
-                                    className={`h-5 rounded-[4px] px-2 font-medium transition-colors ${
-                                        !includeSubfolderPhotos ? 'bg-card-soft text-app-text' : 'text-app-text-tertiary hover:text-app-text'
-                                    }`}
-                                >
-                                    仅当前层 ({currentFolderNode.directCount})
-                                </button>
-                            </div>
-                        )}
-                    </div>
-
-                    {childFolders.length > 0 && (
-                        <div
-                            role="list"
-                            aria-label="子文件夹列表"
-                            className="mt-2 flex items-center gap-2 overflow-x-auto pb-0.5"
-                        >
-                            {childFolders.map((folder) => {
-                                const thumbSrc = folder.coverFile
-                                    ? `${getPhotoSrc(folder.coverFile, resultsByFile.get(folder.coverFile))}?thumb`
-                                    : null;
-                                return (
-                                    <button
-                                        key={folder.path}
-                                        type="button"
-                                        role="listitem"
-                                        onClick={() => navigateToFolder(folder.path)}
-                                        onDoubleClick={() => {
-                                            navigateToFolder(folder.path);
-                                            setGridMode(false);
-                                        }}
-                                        title={`单击查看文件夹内容 · 双击进入选片：${folder.path}`}
-                                        className="mac-folder-card min-w-[176px] max-w-[230px] shrink-0"
-                                    >
-                                        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-[7px] border border-app-border bg-stage">
-                                            {thumbSrc ? (
-                                                <img
-                                                    src={thumbSrc}
-                                                    alt=""
-                                                    loading="lazy"
-                                                    className="h-full w-full object-cover"
-                                                />
-                                            ) : (
-                                                <div className="flex h-full w-full items-center justify-center text-app-text-tertiary">
-                                                    <Folder className="h-4 w-4" />
-                                                </div>
-                                            )}
-                                            <span className="absolute bottom-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-[4px] bg-black/70 text-white">
-                                                <Folder className="h-2.5 w-2.5" strokeWidth={2} />
-                                            </span>
-                                        </div>
-
-                                        <div className="min-w-0 flex-1">
-                                            <div className="truncate text-[12px] font-medium text-app-text">
-                                                {folder.name}
-                                            </div>
-                                            <div className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-app-text-tertiary">
-                                                <span>{folder.totalCount} 张</span>
-                                                {folder.children.length > 0 && (
-                                                    <span>· {folder.children.length} 目录</span>
-                                                )}
-                                                {folder.keepCount > 0 && (
-                                                    <span className="text-success">· {folder.keepCount} 留</span>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <ChevronRight className="h-3.5 w-3.5 shrink-0 text-app-text-tertiary opacity-60" />
-                                    </button>
-                                );
-                            })}
-                        </div>
-                    )}
                 </div>
             )}
 
@@ -4462,6 +4287,7 @@ export default function PhotoCullingPage({
                             onChangeFaceTab={setFaceTab}
                             zoom={zoom}
                             onFocusFaceEntry={focusFaceEntry}
+                            onHoverFaceEntry={setHoveredFaceKey}
                             onResetZoom={() => setZoom(null)}
                             currentProjectPath={currentProject.path}
                             onRescanProject={handleStart}
@@ -4498,6 +4324,7 @@ export default function PhotoCullingPage({
                             activePairConflict={activePairConflict}
                             onSwitchPairMember={handleSwitchPairMember}
                             onResolvePairConflict={handleResolvePairConflict}
+                            showDebugMetrics={showDebugMetrics}
                         />
                     )}
                 </div>
@@ -4543,7 +4370,7 @@ export default function PhotoCullingPage({
                                 }}
                             />
                         ) : activePhoto ? (
-                            <div className="relative z-10 h-full w-full">
+                            <div className="group/stage relative z-10 h-full w-full">
                                 <PhotoView
                                     name={activePhoto}
                                     faceSummary={activeFaceSummary}
@@ -4561,6 +4388,7 @@ export default function PhotoCullingPage({
                                     enterMotion={stageEnterMotion}
                                     onFaceRectsChange={handleFaceRectsChange}
                                     selectedFaceKey={zoom?.faceKey || null}
+                                    hoveredFaceKey={hoveredFaceKey}
                                     nextPreloadSrc={nextPreloadSrc}
                                 />
 
@@ -4569,7 +4397,7 @@ export default function PhotoCullingPage({
                                     <>
                                         <button
                                             type="button"
-                                            className="preview-step preview-step-left"
+                                            className="preview-step preview-step-left opacity-0 transition-opacity group-hover/stage:opacity-100 focus-visible:opacity-100"
                                             aria-label="上一张"
                                             disabled={activeIndex <= 0}
                                             onClick={() => selectRelative(-1)}
@@ -4578,7 +4406,7 @@ export default function PhotoCullingPage({
                                         </button>
                                         <button
                                             type="button"
-                                            className="preview-step preview-step-right"
+                                            className="preview-step preview-step-right opacity-0 transition-opacity group-hover/stage:opacity-100 focus-visible:opacity-100"
                                             aria-label="下一张"
                                             disabled={activeIndex >= orderedPhotos.length - 1}
                                             onClick={() => selectRelative(1)}
@@ -4588,41 +4416,37 @@ export default function PhotoCullingPage({
                                     </>
                                 )}
 
-                                {/* Top-left subtle frame tag */}
-                                {!zoom && (
-                                    <div className="pointer-events-none absolute left-3.5 top-3 z-10 flex items-center gap-1.5 font-mono text-[10px]">
-                                        <span className="stage-hud-pill px-2 py-0.5 tabular-nums">
-                                            {activeIndex + 1} / {orderedPhotos.length}
-                                        </span>
-                                        <span className="stage-hud-pill px-1.5 py-0.5 opacity-85">
-                                            {inferPhotoType(activePhoto)}
-                                        </span>
-                                        {activeGroup && (
-                                            <button
-                                                type="button"
-                                                onClick={() => (activeGroupEval?.needsReview ? startBurstReview(activeGroupEval.fingerprint) : openComparison())}
-                                                title="按 C 对比本组连拍"
-                                                className={`pointer-events-auto stage-hud-pill px-2 py-0.5 transition-colors hover:border-white/30 ${
-                                                    activeGroupEval?.needsReview
-                                                        ? '!border-warning/50 !text-warning'
-                                                        : 'text-white/90'
-                                                }`}
-                                            >
-                                                {activeGroupEval?.needsReview ? '待看连拍' : '连拍'} {groupIndex + 1}/{activeGroup.size} · C 对比
-                                            </button>
-                                        )}
+                                {/* Top-left subtle burst pill only (sequence & format live once in right inspector) */}
+                                {!zoom && activeGroup && (
+                                    <div className="pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 font-mono text-[10px] opacity-80 transition-opacity group-hover/stage:opacity-100">
+                                        <button
+                                            type="button"
+                                            onClick={() => (activeGroupEval?.needsReview ? startBurstReview(activeGroupEval.fingerprint) : openComparison())}
+                                            title="按 C 对比本组连拍"
+                                            className={`pointer-events-auto stage-hud-pill px-2 py-0.5 transition-colors hover:border-white/30 ${
+                                                activeGroupEval?.needsReview
+                                                    ? '!border-warning/45 !text-warning'
+                                                    : 'text-white/85'
+                                            }`}
+                                        >
+                                            {activeGroupEval?.needsReview ? '待看连拍' : '连拍'} {groupIndex + 1}/{activeGroup.size} · C
+                                        </button>
                                     </div>
                                 )}
 
-                                {/* Top-right optical stage tools */}
-                                <div className="absolute right-3.5 top-3 z-10 flex items-center gap-1.5">
+                                {/* Top-right optical stage tools (appear cleanly on hover or while active) */}
+                                <div className={`absolute right-3 top-3 z-10 flex items-center gap-1.5 transition-opacity duration-150 ${
+                                    zoom || showFaceBoxes
+                                        ? 'opacity-100'
+                                        : 'opacity-0 group-hover/stage:opacity-100 focus-within:opacity-100'
+                                }`}>
                                     {activeFaceSummary.detectedTotal > 0 && (
                                         <button
                                             type="button"
                                             className={`dark-icon-button ${showFaceBoxes ? 'dark-icon-button-active' : ''}`}
                                             aria-label="显示人脸对焦框"
                                             aria-pressed={showFaceBoxes}
-                                            title="切换光学 AF 人脸框与待查虚线框 (O)"
+                                            title="切换光学 AF 人脸角标 (O)"
                                             onClick={() => setShowFaceBoxes((v) => !v)}
                                         >
                                             <Focus size={14} />
@@ -4657,24 +4481,6 @@ export default function PhotoCullingPage({
                                         <Expand size={14} />
                                     </button>
                                 </div>
-
-                                {/* Bottom restrained EVF Optical Telemetry HUD */}
-                                {!zoom && (opticalHudItems.length > 0 || photoMetadata?.camera) && (
-                                    <div className="stage-hud-pill pointer-events-none absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2.5 px-3 py-1 font-mono text-[10.5px] tabular-nums">
-                                        {opticalHudItems.map((val, i) => (
-                                            <React.Fragment key={i}>
-                                                {i > 0 && <span className="opacity-35">·</span>}
-                                                <span>{val}</span>
-                                            </React.Fragment>
-                                        ))}
-                                        {photoMetadata?.camera && (
-                                            <>
-                                                {opticalHudItems.length > 0 && <span className="opacity-35">|</span>}
-                                                <span className="max-w-[140px] truncate opacity-75">{photoMetadata.camera}</span>
-                                            </>
-                                        )}
-                                    </div>
-                                )}
                             </div>
                         ) : (
                             <div className="flex h-full flex-col items-center justify-center gap-1 text-xs text-app-text-tertiary">
@@ -4745,6 +4551,7 @@ export default function PhotoCullingPage({
                         onChangeFaceTab={setFaceTab}
                         zoom={zoom}
                         onFocusFaceEntry={focusFaceEntry}
+                        onHoverFaceEntry={setHoveredFaceKey}
                         onResetZoom={() => setZoom(null)}
                         currentProjectPath={currentProject.path}
                         onRescanProject={handleStart}
@@ -4781,6 +4588,7 @@ export default function PhotoCullingPage({
                         activePairConflict={activePairConflict}
                         onSwitchPairMember={handleSwitchPairMember}
                         onResolvePairConflict={handleResolvePairConflict}
+                        showDebugMetrics={showDebugMetrics}
                     />
                 </div>
             )}

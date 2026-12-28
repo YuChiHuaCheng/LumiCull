@@ -6,7 +6,7 @@ function buildAreaPath(bins, width, height) {
     const points = bins.map((v, i) => {
         const clamped = Math.max(0, Math.min(100, Number(v) || 0));
         const x = (i * step).toFixed(2);
-        const y = (height - (clamped / 100) * (height - 4)).toFixed(2);
+        const y = (height - (clamped / 100) * (height - 3)).toFixed(2);
         return `${x},${y}`;
     });
     return `M0,${height} L${points.join(' L')} L${width},${height} Z`;
@@ -19,7 +19,7 @@ function buildLinePath(bins, width, height) {
         .map((v, i) => {
             const clamped = Math.max(0, Math.min(100, Number(v) || 0));
             const x = (i * step).toFixed(2);
-            const y = (height - (clamped / 100) * (height - 4)).toFixed(2);
+            const y = (height - (clamped / 100) * (height - 3)).toFixed(2);
             return `${i === 0 ? 'M' : 'L'}${x},${y}`;
         })
         .join(' ');
@@ -74,7 +74,13 @@ function sampleImageHistogram(src, bins = 64) {
     });
 }
 
-export default function OpticalHistogram({ histogram, exposure, src }) {
+export default function OpticalHistogram({
+    histogram,
+    exposure,
+    src,
+    exifLine = '',
+    gearLine = '',
+}) {
     const [fallbackHist, setFallbackHist] = useState(null);
     const [showRgb, setShowRgb] = useState(true);
 
@@ -99,7 +105,7 @@ export default function OpticalHistogram({ histogram, exposure, src }) {
 
     const activeHist = hasServerHistogram ? histogram : fallbackHist;
     const width = 240;
-    const height = 56;
+    const height = 44;
 
     const paths = useMemo(() => {
         if (!activeHist) return null;
@@ -116,19 +122,11 @@ export default function OpticalHistogram({ histogram, exposure, src }) {
     const highlightClip = typeof exposure?.near_white === 'number' ? Math.round(exposure.near_white * 100) : null;
     const shadowWarn = shadowClip != null && shadowClip >= 12;
     const highlightWarn = highlightClip != null && highlightClip >= 12;
-    const meanLuma = typeof exposure?.mean_luma === 'number' ? Math.round(exposure.mean_luma) : null;
 
     return (
         <section className="panel-section">
             <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                    <span className="panel-label">光学直方图</span>
-                    {meanLuma != null && (
-                        <span className="font-mono text-[10px] tabular-nums text-app-text-tertiary">
-                            EV {meanLuma}
-                        </span>
-                    )}
-                </div>
+                <span className="panel-label">光学直方图</span>
                 <div className="flex items-center gap-2 font-mono text-[10px] tabular-nums">
                     {shadowClip != null && (
                         <span
@@ -149,7 +147,7 @@ export default function OpticalHistogram({ histogram, exposure, src }) {
                     <button
                         type="button"
                         onClick={() => setShowRgb((v) => !v)}
-                        className="rounded-[3px] border border-app-border px-1 py-[1px] text-[9px] text-app-text-tertiary transition-colors hover:border-app-border-strong hover:text-app-text"
+                        className="rounded-[3px] border border-[color:var(--hairline)] px-1 py-[1px] text-[9px] text-app-text-tertiary transition-colors hover:border-[color:var(--hairline-hover)] hover:text-app-text"
                         title="切换 RGB / 亮度通道"
                     >
                         {showRgb ? 'RGB' : 'LUMA'}
@@ -157,23 +155,22 @@ export default function OpticalHistogram({ histogram, exposure, src }) {
                 </div>
             </div>
 
-            <div className="relative mt-2 h-[60px] w-full overflow-hidden rounded-[4px] border border-app-border bg-input text-app-text">
+            <div className="relative mt-1.5 h-[46px] w-full overflow-hidden rounded-[4px] border border-[color:var(--hairline)] bg-input text-app-text">
                 {paths ? (
                     <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" className="h-full w-full">
-                        {/* Subtle tonal zone guide lines */}
-                        <line x1={width * 0.25} y1="0" x2={width * 0.25} y2={height} stroke="currentColor" strokeOpacity="0.07" strokeWidth="1" />
-                        <line x1={width * 0.5} y1="0" x2={width * 0.5} y2={height} stroke="currentColor" strokeOpacity="0.11" strokeWidth="1" />
-                        <line x1={width * 0.75} y1="0" x2={width * 0.75} y2={height} stroke="currentColor" strokeOpacity="0.07" strokeWidth="1" />
+                        <line x1={width * 0.25} y1="0" x2={width * 0.25} y2={height} stroke="currentColor" strokeOpacity="0.06" strokeWidth="1" />
+                        <line x1={width * 0.5} y1="0" x2={width * 0.5} y2={height} stroke="currentColor" strokeOpacity="0.1" strokeWidth="1" />
+                        <line x1={width * 0.75} y1="0" x2={width * 0.75} y2={height} stroke="currentColor" strokeOpacity="0.06" strokeWidth="1" />
 
                         <path d={paths.lumaFill} fill="currentColor" fillOpacity="0.14" />
                         {showRgb && paths.rLine && (
-                            <path d={paths.rLine} fill="none" stroke="rgba(209, 92, 92, 0.62)" strokeWidth="1" />
+                            <path d={paths.rLine} fill="none" stroke="rgba(184, 102, 102, 0.62)" strokeWidth="1" />
                         )}
                         {showRgb && paths.gLine && (
-                            <path d={paths.gLine} fill="none" stroke="rgba(64, 158, 112, 0.62)" strokeWidth="1" />
+                            <path d={paths.gLine} fill="none" stroke="rgba(92, 154, 122, 0.62)" strokeWidth="1" />
                         )}
                         {showRgb && paths.bLine && (
-                            <path d={paths.bLine} fill="none" stroke="rgba(86, 130, 196, 0.62)" strokeWidth="1" />
+                            <path d={paths.bLine} fill="none" stroke="rgba(104, 138, 190, 0.62)" strokeWidth="1" />
                         )}
                         <path d={paths.lumaLine} fill="none" stroke="currentColor" strokeOpacity="0.72" strokeWidth="1.15" />
                     </svg>
@@ -191,8 +188,24 @@ export default function OpticalHistogram({ histogram, exposure, src }) {
                 )}
             </div>
 
-            {exposure?.status && exposure.status !== 'normal' && (
-                <div className="mt-1.5 flex items-center justify-between text-[11px] text-app-text-secondary">
+            {/* Camera shoulder-screen single-line EXIF telemetry (empty fields omitted completely) */}
+            {(exifLine || gearLine) && (
+                <div className="mt-2 space-y-0.5 font-mono text-[10.5px] tabular-nums">
+                    {exifLine && (
+                        <div className="truncate text-app-text-secondary" title={exifLine}>
+                            {exifLine}
+                        </div>
+                    )}
+                    {gearLine && (
+                        <div className="truncate text-[10px] text-app-text-tertiary" title={gearLine}>
+                            {gearLine}
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {exposure?.status && exposure.status !== 'normal' && exposure.reason && (
+                <div className="mt-1.5 text-[10.5px] text-app-text-secondary">
                     <span className={exposure.needs_review ? 'text-warning' : 'text-app-text-secondary'}>
                         {exposure.reason}
                     </span>

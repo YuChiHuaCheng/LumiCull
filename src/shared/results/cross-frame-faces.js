@@ -169,22 +169,51 @@ export function buildManualPointBox(pointX, pointY, referenceBox) {
 }
 
 /**
- * Compute CSS background-size / background-position for a zoomed portrait crop.
- * `paddingFactor` expands the face box symmetrically (e.g. 1.7 = tight face, 2.5 = head & shoulders).
+ * Compute CSS background-size / background-position for an aspect-preserving zoomed portrait crop.
+ * Uses single-axis `auto` sizing so the browser never stretches or squashes the source image.
+ * `paddingFactor` expands the face box symmetrically (e.g. 1.0 = exact detected bounds, 1.75 = head & shoulders).
  */
-export function computeFaceCropStyle(src, box, paddingFactor = 1.75) {
+export function computeFaceCropStyle(src, box, paddingFactor = 1.75, options = {}) {
     if (!src || !box || !(box.w > 0) || !(box.h > 0)) return null;
+    const containerAspect = Number(options?.containerAspect) > 0 ? Number(options.containerAspect) : 1;
+    const imgW = Number(options?.imageSize?.width);
+    const imgH = Number(options?.imageSize?.height);
+    const hasImageSize = imgW > 0 && imgH > 0;
+    const imgAspect = hasImageSize ? imgW / imgH : containerAspect;
+
+    const minW = Math.max(0.04, box.w * paddingFactor);
+    const minH = Math.max(0.04, box.h * paddingFactor);
+    // Physical aspect match: (vw * imgW) / (vh * imgH) === containerAspect  =>  vw / vh === containerAspect / imgAspect
+    const normRatio = containerAspect / imgAspect;
+
+    let vw = minW;
+    let vh = minW / normRatio;
+    if (vh < minH) {
+        vh = minH;
+        vw = minH * normRatio;
+    }
+
+    // Clamp to [0, 1] while strictly preserving normRatio so the crop covers 100% of the container without distortion
+    if (vw > 1) {
+        vw = 1;
+        vh = vw / normRatio;
+    }
+    if (vh > 1) {
+        vh = 1;
+        vw = vh * normRatio;
+    }
+
     const cx = box.x + box.w / 2;
     const cy = box.y + box.h / 2;
-    const side = Math.min(0.95, Math.max(box.w, box.h) * paddingFactor);
-    const w = Math.min(0.98, Math.max(0.06, side));
-    const h = Math.min(0.98, Math.max(0.06, side));
-    const x = Math.max(0, Math.min(1 - w, cx - w / 2));
-    const y = Math.max(0, Math.min(1 - h, cy - h / 2));
+    const vx = Math.max(0, Math.min(Math.max(0, 1 - vw), cx - vw / 2));
+    const vy = Math.max(0, Math.min(Math.max(0, 1 - vh), cy - vh / 2));
+    const posX = vw >= 0.9995 ? 50 : (100 * vx) / (1 - vw);
+    const posY = vh >= 0.9995 ? 50 : (100 * vy) / (1 - vh);
+
     return {
         backgroundImage: `url(${JSON.stringify(src)})`,
-        backgroundSize: `${100 / w}% ${100 / h}%`,
-        backgroundPosition: `${(100 * x) / (1 - w || 1)}% ${(100 * y) / (1 - h || 1)}%`,
+        backgroundSize: vh >= 0.9995 ? 'auto 100%' : `${100 / vw}% auto`,
+        backgroundPosition: `${posX}% ${posY}%`,
     };
 }
 

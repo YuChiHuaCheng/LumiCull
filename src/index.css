@@ -6,35 +6,37 @@
 @layer base {
   :root,
   .dark {
-    /* ISO-neutral darkroom graphite scale — zero blue cast to preserve white-balance perception */
-    --bg-app: 15 15 17;
-    --bg-stage: 20 20 22;
+    /* ISO-neutral darkroom graphite scale — clear surface ladder without box-in-box borders */
+    --bg-app: 11 11 12;
+    --bg-stage: 17 17 19;
     --bg-stage-deep: 9 9 10;
-    --bg-page: 17 17 19;
-    --bg-sidebar: 14 14 16;
-    --bg-card: 22 22 25;
-    --bg-card-soft: 31 31 35;
-    --bg-input: 15 15 18;
+    --bg-page: 11 11 12;
+    --bg-sidebar: 17 17 18;
+    --bg-card: 20 20 22;
+    --bg-card-soft: 28 28 31;
+    --bg-input: 15 15 17;
 
-    --border-default: 39 39 44;
-    --border-strong: 58 58 65;
+    --border-default: 30 30 33;
+    --border-strong: 48 48 53;
+    --hairline: rgba(255, 255, 255, 0.06);
+    --hairline-hover: rgba(255, 255, 255, 0.13);
 
-    /* Warm archival ivory ink — reduces eye fatigue across long culling sessions */
-    --text-primary: 237 235 230;
-    --text-secondary: 166 164 159;
-    --text-tertiary: 114 112 108;
+    /* Calibrated neutral darkroom ink */
+    --text-primary: 242 242 242;
+    --text-secondary: 142 142 147;
+    --text-tertiary: 102 102 108;
 
     /* Single restrained optical brass accent (Leica rangefinder / analog viewfinder register) */
-    --accent-primary: 214 164 84;
-    --accent-primary-hover: 230 186 112;
-    --accent-contrast: 15 15 17;
-    --accent-soft: 42 35 24;
+    --accent-primary: 206 160 88;
+    --accent-primary-hover: 222 178 108;
+    --accent-contrast: 11 11 12;
+    --accent-soft: 38 32 22;
 
-    /* Calibrated desaturated film-stock verdict tones */
-    --success: 78 168 126;
-    --warning: 214 164 84;
-    --danger: 201 93 93;
-    --info: 162 174 188;
+    /* Desaturated film-stock verdict tones (instrument-grade, ~20% lower chroma) */
+    --success: 92 154 122;
+    --warning: 194 155 92;
+    --danger: 184 102 102;
+    --info: 150 162 176;
 
     --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 8px 24px rgba(0, 0, 0, 0.36);
     --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
@@ -155,31 +157,31 @@
     @apply mt-1.5 text-xs text-app-text-secondary;
   }
 
-  /* Matte archival ivory primary CTA — zero synthetic glow, zero press displacement */
+  /* Restrained matte primary CTA (#EAEAEA) — high visibility without pure-white glare */
   .btn-primary {
     @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] px-3.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40;
     transition-duration: var(--dur-hover);
     transition-timing-function: var(--ease-enter);
-    background: rgb(var(--text-primary));
-    color: rgb(var(--bg-app));
+    background: #EAEAEA;
+    color: #0B0B0C;
   }
 
   .btn-primary:hover:not(:disabled) {
-    background: rgb(250 248 244);
+    background: #F4F4F4;
   }
 
   .btn-secondary {
     @apply inline-flex h-8 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-[7px] border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40;
     transition-duration: var(--dur-hover);
     transition-timing-function: var(--ease-enter);
-    border-color: rgb(var(--border-default));
+    border-color: var(--hairline);
     color: rgb(var(--text-primary));
-    background: rgba(255, 255, 255, 0.025);
+    background: rgba(255, 255, 255, 0.03);
   }
 
   .btn-secondary:hover:not(:disabled) {
     background: rgb(var(--bg-card-soft));
-    border-color: rgb(var(--border-strong));
+    border-color: var(--hairline-hover);
   }
 
   .btn-primary:focus-visible,
@@ -340,11 +342,64 @@
   }
 
   .culling-topbar {
-    @apply flex h-[44px] flex-nowrap shrink-0 items-center gap-2 border-b border-app-border bg-card px-3;
+    @apply flex h-[44px] flex-nowrap shrink-0 items-center gap-2 bg-transparent px-3;
   }
 
-  .culling-topbar-mac-inset {
-    padding-left: 76px;
+  /* Unified sidebar motion: crisp 200ms decelerate curve (disabled during active edge drag) */
+  .sidebar-motion {
+    transition:
+      width 200ms cubic-bezier(0.2, 0, 0, 1),
+      background-color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 200ms cubic-bezier(0.2, 0, 0, 1);
+    will-change: width;
+  }
+
+  .sidebar-resizing,
+  .sidebar-resizing * {
+    transition: none !important;
+  }
+
+  /* Staggered text fade: fast fade-out on collapse (85ms, 0ms delay), delayed fade-in on expand (110ms after 85ms) */
+  .sidebar-label {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .sidebar-label-visible {
+    opacity: 1;
+    transition: opacity 110ms ease-out 85ms;
+  }
+
+  .sidebar-label-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 85ms ease-out 0ms;
+  }
+
+  /* Overlay drawer elevation in Culling mode */
+  .sidebar-overlay-shadow {
+    box-shadow: 14px 0 36px rgba(0, 0, 0, 0.44);
+  }
+
+  .light .sidebar-overlay-shadow {
+    box-shadow: 10px 0 28px rgba(24, 23, 22, 0.13);
+  }
+
+  /* Right-edge sidebar resize handle */
+  .sidebar-resize-handle {
+    @apply absolute inset-y-0 -right-[3px] z-50 w-[6px] cursor-col-resize select-none;
+  }
+
+  .sidebar-resize-handle::after {
+    content: '';
+    @apply absolute inset-y-0 left-[2px] w-[2px] opacity-0 transition-opacity duration-150;
+    background: rgb(var(--accent-primary));
+  }
+
+  .sidebar-resize-handle:hover::after,
+  .sidebar-resize-handle[data-dragging="true"]::after {
+    opacity: 0.72;
   }
 
   .view-segment-btn {
@@ -574,7 +629,6 @@ button:disabled { cursor: not-allowed; }
 }
 @media (max-width: 1220px) {
   .culling-topbar { gap: 5px; padding-inline: 8px; }
-  .culling-topbar-mac-inset { padding-left: 76px; }
   .culling-topbar .toolbar-chip, .verdict-tabs button, .view-segment-btn { padding-inline: 6px; gap: 4px; }
   .project-switch { width: 112px; }
 }
@@ -594,6 +648,8 @@ button:disabled { cursor: not-allowed; }
   --bg-input: 247 246 242;
   --border-default: 222 219 212;
   --border-strong: 192 188 179;
+  --hairline: rgba(24, 23, 22, 0.09);
+  --hairline-hover: rgba(24, 23, 22, 0.18);
   --text-primary: 24 23 22;
   --text-secondary: 88 85 80;
   --text-tertiary: 132 128 122;
@@ -669,7 +725,7 @@ html.mac-vibrancy #root {
 
 .mac-sidebar {
   background: rgb(var(--bg-sidebar));
-  border-right: 1px solid rgb(var(--border-default));
+  border-right: 1px solid var(--hairline);
   transition: background-color 180ms var(--ease-enter);
 }
 
@@ -687,21 +743,32 @@ html.mac-vibrancy #root {
 }
 
 .mac-nav-pill {
-  @apply flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-[7px] text-[12.5px] font-medium transition-colors;
+  @apply relative flex w-full items-center gap-2.5 rounded-[7px] px-2.5 py-[7px] text-[12.5px] font-medium transition-colors;
   transition-duration: var(--dur-hover);
-  color: rgba(237, 235, 230, 0.74);
+  color: rgba(242, 242, 242, 0.68);
 }
 
 .mac-nav-pill:hover {
-  background: rgba(255, 255, 255, 0.075);
-  color: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.045);
+  color: #F2F2F2;
 }
 
 .mac-nav-pill-active,
 .mac-nav-pill-active:hover {
-  background: rgba(255, 255, 255, 0.96);
-  color: #111215;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #F2F2F2;
+  box-shadow: none;
+}
+
+.mac-nav-pill-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 999px;
+  background: rgb(var(--accent-primary));
 }
 
 .mac-glass-popover {
@@ -750,19 +817,19 @@ html.mac-vibrancy #root {
 }
 
 .light .mac-nav-pill {
-  color: rgba(24, 23, 22, 0.72);
+  color: rgba(24, 23, 22, 0.7);
 }
 
 .light .mac-nav-pill:hover {
-  background: rgba(24, 23, 22, 0.06);
+  background: rgba(24, 23, 22, 0.05);
   color: rgba(24, 23, 22, 0.96);
 }
 
 .light .mac-nav-pill-active,
 .light .mac-nav-pill-active:hover {
-  background: #181716;
-  color: #FAF9F6;
-  box-shadow: 0 2px 8px rgba(24, 23, 22, 0.16);
+  background: rgba(24, 23, 22, 0.08);
+  color: #181716;
+  box-shadow: none;
 }
 
 .light .mac-glass-popover {

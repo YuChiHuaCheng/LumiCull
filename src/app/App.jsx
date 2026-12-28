@@ -1,4 +1,5 @@
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import Header from '../shared/layout/Header';
 import Sidebar from '../shared/navigation/Sidebar';
 import ProjectOverviewPage from '../features/project-overview/ProjectOverviewPage';
@@ -31,10 +32,14 @@ const DEFAULT_PREFERENCES = {
         shortcutPlatform: detectPlatform(),
         customKeybindings: { mac: {}, win: {} },
         overviewSort: 'updated_desc',
+        overviewViewMode: 'grid',
         autoOpenOnImport: true,
         autoCheckUpdates: true,
         clearGlass: false,
         focusMode: false,
+        showDebugMetrics: false,
+        sidebarPinned: false,
+        sidebarWidth: 240,
         themeSyncMode: 'manual',
         defaultScorePreset: 'balanced',
     },
@@ -229,6 +234,8 @@ export default function App() {
     const [loadedProjectPath, setLoadedProjectPath] = useState('');
     const [storageInfo, setStorageInfo] = useState(null);
     const [showShortcuts, setShowShortcuts] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [isResizingSidebar, setIsResizingSidebar] = useState(false);
     const [updateState, setUpdateState] = useState(null);
     const notifiedUpdateVersionRef = useRef('');
     const [activeFolder, setActiveFolder] = useState(null); // null = all photos; '' = root; 'sub/path' = subfolder
@@ -246,11 +253,14 @@ export default function App() {
         return () => document.documentElement.classList.remove('mac-vibrancy');
     }, []);
 
+    const [isLightTheme, setIsLightTheme] = useState(false);
+
     useEffect(() => {
         const media = window.matchMedia('(prefers-color-scheme: light)');
         const update = () => {
             const light = preferences.general.themeSyncMode === 'light'
                 || (preferences.general.themeSyncMode === 'system' && media.matches);
+            setIsLightTheme(light);
             document.documentElement.classList.toggle('light', light);
             document.documentElement.classList.toggle('dark', !light);
         };
@@ -925,8 +935,23 @@ export default function App() {
                 setSidebarCollapsed((v) => !v);
                 return;
             }
+            const inInput = Boolean(event.target?.closest?.('input, textarea, select, [contenteditable="true"], [data-keybind-trigger="true"]'));
+            if (!inInput && !event.metaKey && !event.ctrlKey && !event.altKey && event.key === '[') {
+                if (!document.querySelector('dialog[open]')) {
+                    event.preventDefault();
+                    setSidebarCollapsed((v) => !v);
+                    return;
+                }
+            }
+            if (event.key === 'Escape' && activePage === 'culling' && !preferences.general?.sidebarPinned && !sidebarCollapsed) {
+                if (!document.querySelector('dialog[open]')) {
+                    event.preventDefault();
+                    setSidebarCollapsed(true);
+                    return;
+                }
+            }
             if (activePage === 'culling') return;
-            if (event.target?.closest?.('input, textarea, select, [contenteditable="true"], [data-keybind-trigger="true"]')) return;
+            if (inInput) return;
             if (matchesBinding(event, resolvedShortcuts.bindings.shortcuts)) {
                 event.preventDefault();
                 setShowShortcuts((v) => !v);
@@ -937,7 +962,7 @@ export default function App() {
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [showShortcuts, activePage, resolvedShortcuts]);
+    }, [showShortcuts, activePage, resolvedShortcuts, preferences.general?.sidebarPinned, sidebarCollapsed]);
 
     const importFolderPath = async (folderPath, targetProject = null) => {
         if (!folderPath) return;
@@ -1311,11 +1336,31 @@ ${error.message}`);
 
     const clearGlass = Boolean(preferences.general?.clearGlass);
     const isMacElectron = Bridge.isElectron() && detectPlatform() === 'mac';
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [topBarHost, setTopBarHost] = useState(null);
+    const prevActivePageRef = useRef(activePage);
+
+    const sidebarPinned = Boolean(preferences.general?.sidebarPinned);
+    const sidebarWidth = Math.min(300, Math.max(204, Number(preferences.general?.sidebarWidth) || 240));
+    const isCullingOverlay = activePage === 'culling' && !sidebarPinned;
+
+    // Auto-collapse sidebar on entering single-folder Culling (when unpinned) for maximum photo canvas;
+    // keep open when browsing Library/Settings, pinned Culling, or nested-subfolder projects.
+    useEffect(() => {
+        const prev = prevActivePageRef.current;
+        prevActivePageRef.current = activePage;
+        if (prev === activePage) return;
+        if (activePage === 'culling') {
+            if (!sidebarPinned && !folderIndex?.hasSubfolders) {
+                setSidebarCollapsed(true);
+            }
+        } else {
+            setSidebarCollapsed(false);
+        }
+    }, [activePage, folderIndex?.hasSubfolders, sidebarPinned]);
 
     return (
         <div
-            className={`relative flex h-screen overflow-hidden text-app-text ${isMacElectron && clearGlass ? 'bg-transparent' : 'bg-page'}`}
+            className={`relative flex h-screen flex-col overflow-hidden text-app-text ${isMacElectron && clearGlass ? 'bg-transparent' : 'bg-page'}`}
             onDragEnter={handleGlobalDragEnter}
             onDragOver={handleGlobalDragOver}
             onDragLeave={handleGlobalDragLeave}
@@ -1360,6 +1405,7 @@ ${error.message}`);
                             [formatBindingText(resolvedShortcuts.bindings.faceBoxes, resolvedShortcuts.platform), '开关画面 AF 人脸对焦框'],
                             [formatBindingText(resolvedShortcuts.bindings.deepMatte, resolvedShortcuts.platform), '切换中性暗灰 / 纯黑遮幅'],
                             [formatBindingText(resolvedShortcuts.bindings.compare, resolvedShortcuts.platform), '进入 / 退出双图同步对比'],
+                            [`${resolvedShortcuts.platform === 'mac' ? '⌘\\' : 'Ctrl+\\'} / [`, '展开 / 收起左侧边栏'],
                             [`Shift / ${resolvedShortcuts.platform === 'mac' ? '⌘' : 'Ctrl'} 点击`, '区间连选 / 跳选批量判片'],
                         ].map(([k, desc]) => (
                             <div key={desc} className="flex items-center justify-between gap-2 py-2 text-xs">
@@ -1371,38 +1417,70 @@ ${error.message}`);
                 </RightDrawer>
             )}
 
-            <Sidebar
-                activePage={activePage}
-                onNavigate={navigateToPage}
-                onOpenShortcuts={() => setShowShortcuts(true)}
-                hasUpdateAvailable={updateState?.status === 'available' || updateState?.status === 'downloaded'}
-                clearGlass={clearGlass}
-                collapsed={sidebarCollapsed}
-                onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
-                projects={projects}
-                currentProjectId={currentProjectId}
-                onSelectProject={(projectId) => {
-                    selectProjectById(projectId);
-                    navigateToPage('culling');
-                }}
-                onQuickImport={handleCreateProjectAndImport}
-                folderIndex={folderIndex}
-                activeFolder={activeFolder}
-                onSelectFolder={(folderPath) => {
-                    setActiveFolder(folderPath);
-                    if (activePage !== 'culling') navigateToPage('culling');
-                }}
-            />
+            {/* Row 1: Minimal Fixed Top Bar — [● ● ●] + fixed [◧] toggle on far left, zero vertical divider collision */}
+            <div className="relative z-40 flex h-[44px] w-full shrink-0 items-center border-b border-[color:var(--hairline)] bg-card">
+                <div
+                    className={`app-drag flex h-full shrink-0 items-center ${
+                        isMacElectron ? 'pl-[80px] pr-2' : 'pl-3 pr-2'
+                    }`}
+                >
+                    <button
+                        type="button"
+                        aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
+                        title={sidebarCollapsed ? '展开侧边栏 (⌘\\ 或 [)' : '收起侧边栏 (⌘\\ 或 [)'}
+                        onClick={() => setSidebarCollapsed((v) => !v)}
+                        className="app-no-drag flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] border border-transparent text-app-text-secondary transition-colors duration-hover hover:border-[color:var(--hairline)] hover:bg-black/[0.06] hover:text-app-text dark:hover:bg-white/[0.06]"
+                    >
+                        {sidebarCollapsed ? (
+                            <PanelLeftOpen className="h-[15px] w-[15px]" strokeWidth={1.7} />
+                        ) : (
+                            <PanelLeftClose className="h-[15px] w-[15px]" strokeWidth={1.7} />
+                        )}
+                    </button>
+                </div>
 
-            <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-page">
-                {activePage !== 'culling' ? (
-                    <Header
-                        runtimeStatus={runtimeStatus}
-                        sidebarCollapsed={sidebarCollapsed}
-                        onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
-                        isMacElectron={isMacElectron}
-                    />
-                ) : null}
+                {/* Right Toolbar Host: Library/Settings Header OR Portaled Culling Topbar */}
+                <div ref={setTopBarHost} className="relative z-10 flex h-full min-w-0 flex-1 items-center">
+                    {activePage !== 'culling' ? (
+                        <Header runtimeStatus={runtimeStatus} />
+                    ) : null}
+                </div>
+            </div>
+
+            {/* Body Row below Top Bar: Unified Sidebar (240px ↔ 64px, Brand inside Sidebar) + Main Workspace */}
+            <div className="relative flex min-h-0 flex-1 overflow-hidden">
+                <Sidebar
+                    activePage={activePage}
+                    onNavigate={navigateToPage}
+                    onOpenShortcuts={() => setShowShortcuts(true)}
+                    isLightTheme={isLightTheme}
+                    onToggleTheme={() => handleChangeGeneralPreference({ themeSyncMode: isLightTheme ? 'manual' : 'light' })}
+                    hasUpdateAvailable={updateState?.status === 'available' || updateState?.status === 'downloaded'}
+                    clearGlass={clearGlass}
+                    collapsed={sidebarCollapsed}
+                    onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+                    onSetCollapsed={setSidebarCollapsed}
+                    overlayMode={isCullingOverlay}
+                    pinned={sidebarPinned}
+                    onTogglePin={() => handleChangeGeneralPreference({ sidebarPinned: !sidebarPinned })}
+                    sidebarWidth={sidebarWidth}
+                    onChangeSidebarWidth={(nextWidth) => handleChangeGeneralPreference({ sidebarWidth: nextWidth })}
+                    isResizing={isResizingSidebar}
+                    onResizingChange={setIsResizingSidebar}
+                    projects={projects}
+                    currentProjectId={currentProjectId}
+                    onSelectProject={(projectId) => {
+                        selectProjectById(projectId);
+                        navigateToPage('culling');
+                    }}
+                    onQuickImport={handleCreateProjectAndImport}
+                    folderIndex={folderIndex}
+                    activeFolder={activeFolder}
+                    onSelectFolder={(folderPath) => {
+                        setActiveFolder(folderPath);
+                        if (activePage !== 'culling') navigateToPage('culling');
+                    }}
+                />
 
                 <div className="min-w-0 flex-1 overflow-hidden bg-page">
                     {activePage === 'overview' ? (
@@ -1411,10 +1489,16 @@ ${error.message}`);
                             currentProjectId={currentProjectId}
                             defaultSort={preferences.general?.overviewSort || 'updated_desc'}
                             onChangeSort={(overviewSort) => handleChangeGeneralPreference({ overviewSort })}
+                            defaultViewMode={preferences.general?.overviewViewMode || 'grid'}
+                            onChangeViewMode={(overviewViewMode) => handleChangeGeneralPreference({ overviewViewMode })}
                             onCreateProject={handleCreateProject}
                             onCreateProjectAndImport={handleCreateProjectAndImport}
                             onImportToProject={handleImportPhotos}
                             onOpenProject={openProject}
+                            onRevealProjectFolder={(project) => {
+                                if (!project?.path || project.path.startsWith('/mock/')) return;
+                                Bridge.openFilePath(project.path);
+                            }}
                             onDeleteProject={handleDeleteProject}
                             onUpdateProjectMeta={handleUpdateProjectMeta}
                             pageToast={pageToast?.page === 'overview' ? pageToast : null}
@@ -1425,6 +1509,8 @@ ${error.message}`);
                     {activePage === 'culling' ? (
                         <PhotoCullingPage
                             key={currentProjectPath}
+                            topBarHost={topBarHost}
+                            onNavigateHome={() => navigateToPage('overview')}
                             projectLoaded={loadedProjectPath === currentProjectPath}
                             shortcutScheme={preferences.general.shortcutScheme}
                             shortcutPlatform={resolvedShortcuts.platform}
@@ -1487,6 +1573,7 @@ ${error.message}`);
                             sidebarCollapsed={sidebarCollapsed}
                             onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
                             isMacElectron={isMacElectron}
+                            showDebugMetrics={Boolean(preferences.general?.showDebugMetrics)}
                         />
                     ) : null}
 
